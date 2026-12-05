@@ -55,6 +55,15 @@ try {
     $members = 'input-recorder.exe', 'LICENSE', 'README.md', 'docs', 'SOURCE.txt', 'third-party' |
         ForEach-Object { Join-Path $packageDirectory $_ }
     Compress-Archive -LiteralPath $members -DestinationPath $archive -Force
+    $zip = [IO.Compression.ZipFile]::OpenRead($archive)
+    try { $entries = $zip.Entries.FullName -replace '\\', '/' } finally { $zip.Dispose() }
+    foreach ($link in [regex]::Matches((Get-Content -Raw -LiteralPath 'README.md'), '\]\(([^)#\s]+)')) {
+        $target = ($link.Groups[1].Value -replace '^\./', '').TrimEnd('/')
+        if ($target -match '^[a-z][a-z0-9+.-]*:') { continue }
+        if (!($entries | Where-Object { $_ -eq $target -or $_.StartsWith("$target/", 'OrdinalIgnoreCase') })) {
+            throw "README.md links '$target', but the release ZIP does not contain it. Copy it into the package at the same path and add it to the archive members."
+        }
+    }
     Get-Item -LiteralPath $archive | Select-Object FullName, Length
 } finally {
     Pop-Location
