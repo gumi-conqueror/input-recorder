@@ -10,7 +10,10 @@ try {
     $packageDirectory = Join-Path $OutputDirectory 'input-recorder-windows-x64'
     New-Item -ItemType Directory -Force -Path $packageDirectory | Out-Null
     Copy-Item -LiteralPath (Join-Path $metadata.target_directory 'release/input-recorder.exe') -Destination $packageDirectory
-    Copy-Item -LiteralPath 'LICENSE', 'README.md', 'docs/bundle-format.md' -Destination $packageDirectory
+    Copy-Item -LiteralPath 'LICENSE', 'README.md' -Destination $packageDirectory
+    $docsDirectory = Join-Path $packageDirectory 'docs'
+    New-Item -ItemType Directory -Force -Path $docsDirectory | Out-Null
+    Copy-Item -LiteralPath 'docs/bundle-format.md' -Destination $docsDirectory
 
     $resolved = @{}
     foreach ($node in $metadata.resolve.nodes) { $resolved[$node.id] = $true }
@@ -49,7 +52,7 @@ try {
     "Source: https://github.com/gumi-conqueror/input-recorder/tree/$revision" | Set-Content -LiteralPath (Join-Path $packageDirectory 'SOURCE.txt') -Encoding utf8
     $archive = Join-Path $OutputDirectory 'input-recorder-windows-x64.zip'
     # Package only application files, even if this folder was used for recording.
-    $members = 'input-recorder.exe', 'LICENSE', 'README.md', 'bundle-format.md', 'SOURCE.txt', 'third-party' |
+    $members = 'input-recorder.exe', 'LICENSE', 'README.md', 'docs', 'SOURCE.txt', 'third-party' |
         ForEach-Object { Join-Path $packageDirectory $_ }
     Compress-Archive -LiteralPath $members -DestinationPath $archive -Force
     Get-Item -LiteralPath $archive | Select-Object FullName, Length
