@@ -1,0 +1,9 @@
+disallowed-methods = [
+    { path = "std::env::temp_dir", reason = "data stays beside the executable or in the folder the user chose" },
+    { path = "std::env::home_dir", reason = "data stays beside the executable or in the folder the user chose" },
+    { path = "windows::Win32::UI::Shell::SHGetKnownFolderPath", reason = "data never goes to AppData or other known folders" },
+    { path = "tempfile::tempdir", reason = "use tempdir_in with a folder beside the output" },
+    { path = "tempfile::tempfile", reason = "use tempfile_in with a folder beside the output" },
+    { path = "tempfile::TempDir::new", reason = "use TempDir::new_in with a folder beside the output" },
+    { path = "tempfile::NamedTempFile::new", reason = "use NamedTempFile::new_in with a folder beside the output" },
+]

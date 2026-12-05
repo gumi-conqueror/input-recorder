@@ -256,6 +256,10 @@ impl Archive<'_> {
 }
 
 #[cfg(test)]
+#[allow(
+    clippy::disallowed_methods,
+    reason = "tests may use the system temporary directory"
+)]
 mod tests {
     use super::*;
     use crate::{model::Event, storage::Store};

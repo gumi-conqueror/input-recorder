@@ -84,7 +84,9 @@ fn run() -> anyhow::Result<()> {
     }
     let smoke_test = arguments::flag(arguments::SMOKE_TEST);
     let mut setup = eframe::egui_wgpu::WgpuSetupCreateNew::without_display_handle();
-    // Override the environment-derived defaults before any adapter is created.
+    // Direct3D 12 only, with no automatic fallback: OpenGL showed frame-rate problems and
+    // Vulkan a crash risk. Override the environment-derived defaults before any adapter
+    // is created.
     setup.instance_descriptor.backends = wgpu::Backends::DX12;
     let options = eframe::NativeOptions {
         viewport: eframe::egui::ViewportBuilder::default().with_inner_size([1000.0, 680.0]),
@@ -107,4 +109,16 @@ fn run() -> anyhow::Result<()> {
         }),
     )
     .map_err(|error| anyhow::anyhow!("Direct3D 12 startup failed: {error}"))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn only_the_direct3d_12_backend_is_compiled_in() {
+        assert_eq!(
+            wgpu::Instance::enabled_backend_features(),
+            wgpu::Backends::DX12,
+            "keep OpenGL and Vulkan out of the build; see the backend comment in run()"
+        );
+    }
 }
