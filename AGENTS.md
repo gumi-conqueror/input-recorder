@@ -1,10 +1,8 @@
 # Project rules
 
-- Focus on input capture, device identification, and export. Keep the UI plain; do not add themes.
-- Keep application data beside the executable or in an explicitly selected folder. Do not create an AppData directory or write startup files. Create recording directories only when recording starts, and show the data location in the UI.
-- Write code, UI text, and commit messages in English.
-- Commit and push each completed major logic change. Use short, single-line commit messages.
-- Use Direct3D 12 on Windows. Do not enable automatic OpenGL or Vulkan fallback.
-- Keep capture independent of UI rendering. Preserve unknown reports and report known data loss.
-- Never commit real recordings, device serial numbers, or exported capture bundles.
-- Run formatting, Clippy, and relevant tests before completing a logic change.
+- Scope is input capture, device identification and export, with a plain UI and no themes.
+- Mark a device family or backend as working in the README only after a real-hardware test.
+- Opening the app writes nothing; data goes only beside the executable or into a folder the user chose.
+- Capture never depends on UI rendering. Keep every report, even unparseable ones, and count all known loss.
+- Never commit real recordings, exported bundles or device serial numbers; tests use synthetic data.
+- Code, UI text and commit messages are in English. Run the fmt, Clippy and test steps of `.github/workflows/build.yml`, then commit and push each completed major logic change with a short single-line message.

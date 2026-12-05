@@ -456,6 +456,7 @@ fn hid_capabilities(handle: HANDLE) -> Result<Value> {
                     "units": value.Units, "units_exponent": value.UnitsExp, "has_null": value.HasNull}));
             }
         }
+        // Preparsed data is a Windows-internal format, not a HID report descriptor; never export it as one.
         Ok(
             json!({"source": "windows_hid_parser", "raw_report_descriptor": null,
             "input_report_bytes": caps.InputReportByteLength, "output_report_bytes": caps.OutputReportByteLength,
