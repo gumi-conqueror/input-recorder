@@ -133,13 +133,28 @@ pub(crate) fn describe(entry: &RAWINPUTDEVICELIST) -> Device {
     if let Err(error) = describe_inner(entry, &mut device) {
         device.errors.push(format!("{error:#}"));
     }
-    if device.name.is_empty() {
-        device.name = format!(
+    device.name = display_name(&device);
+    device
+}
+
+/// Names a device by its HID product string, then its PnP friendly name or description,
+/// and without these by its kind and usage.
+fn display_name(device: &Device) -> String {
+    let properties = &device.properties;
+    let name = properties["product"]
+        .as_str()
+        .filter(|product| !product.is_empty())
+        .or_else(|| properties["friendly_name"].as_str())
+        .or_else(|| properties["description"].as_str())
+        .unwrap_or("");
+    if name.is_empty() {
+        format!(
             "{} {:04x}:{:04x}",
             device.kind, device.usage_page, device.usage
-        );
+        )
+    } else {
+        name.into()
     }
-    device
 }
 
 fn describe_inner(entry: &RAWINPUTDEVICELIST, device: &mut Device) -> Result<()> {
@@ -288,11 +303,6 @@ fn pnp_properties(device: &mut Device) -> Result<()> {
             }
         }
     }
-    device.name = device.properties["friendly_name"]
-        .as_str()
-        .or_else(|| device.properties["description"].as_str())
-        .unwrap_or("")
-        .into();
     Ok(())
 }
 
@@ -377,11 +387,7 @@ fn hid_properties(device: &mut Device) -> Result<()> {
                 buffer.as_mut_ptr().cast(),
                 size_of_val(&buffer) as u32,
             ) {
-                let value = utf16(&buffer);
-                if name == "product" && !value.is_empty() {
-                    device.name.clone_from(&value);
-                }
-                device.properties[name] = json!(value);
+                device.properties[name] = json!(utf16(&buffer));
             } else {
                 device.properties[format!("{name}_unavailable")] =
                     json!(windows::core::Error::from_thread().to_string());
@@ -462,5 +468,40 @@ fn hid_capabilities(handle: HANDLE) -> Result<Value> {
             "input_report_bytes": caps.InputReportByteLength, "output_report_bytes": caps.OutputReportByteLength,
             "feature_report_bytes": caps.FeatureReportByteLength, "fields": reports}),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn device(properties: Value) -> Device {
+        Device {
+            id: "id".into(),
+            path: String::new(),
+            name: String::new(),
+            kind: "hid".into(),
+            usage_page: 0xff00,
+            usage: 1,
+            properties,
+            capabilities: Value::Null,
+            errors: Vec::new(),
+        }
+    }
+
+    #[test]
+    fn names_a_device_by_product_then_friendly_name_then_description() {
+        let names = |product: &str| json!({"product": product, "friendly_name": "Friendly", "description": "Description"});
+        assert_eq!(display_name(&device(names("Product"))), "Product");
+        assert_eq!(display_name(&device(names(""))), "Friendly");
+        assert_eq!(
+            display_name(&device(json!({"description": "Description"}))),
+            "Description"
+        );
+    }
+
+    #[test]
+    fn names_a_device_without_names_by_kind_and_usage() {
+        assert_eq!(display_name(&device(json!({}))), "hid ff00:0001");
     }
 }
