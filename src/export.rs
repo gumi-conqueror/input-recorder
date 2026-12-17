@@ -264,9 +264,9 @@ mod tests {
     use super::*;
     use crate::{model::Event, storage::Store};
 
-    #[test]
-    fn exports_only_selected_devices_and_preserves_raw_bytes() -> Result<()> {
-        let directory = tempfile::tempdir()?;
+    /// Records three reports of devices a and b with two known lost reports,
+    /// then exports only device a. Returns the archive and the exported event count.
+    fn export_device_a(directory: &TempDir) -> Result<(zip::ZipArchive<File>, u64)> {
         let database = directory.path().join("recording.sqlite");
         let device = |id: &str| Device {
             id: id.into(),
@@ -302,11 +302,19 @@ mod tests {
         store.marker(15, "Press A")?;
         store.finish(2, 0)?;
         let output = directory.path().join("export.zip");
-        assert_eq!(
-            bundle(&database, &BTreeSet::from(["a".into()]), &output)?,
-            2
-        );
-        let mut archive = zip::ZipArchive::new(File::open(output)?)?;
+        let count = bundle(&database, &BTreeSet::from(["a".into()]), &output)?;
+        Ok((zip::ZipArchive::new(File::open(output)?)?, count))
+    }
+
+    fn manifest(archive: &mut zip::ZipArchive<File>) -> Result<Value> {
+        Ok(serde_json::from_reader(archive.by_name("manifest.json")?)?)
+    }
+
+    #[test]
+    fn exports_only_selected_devices_and_preserves_raw_bytes() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let (mut archive, event_count) = export_device_a(&directory)?;
+        assert_eq!(event_count, 2);
         assert!(!archive.file_names().any(|name| name.contains("/b.")));
         let mut raw = Vec::new();
         archive.by_name("reports/a.bin")?.read_to_end(&mut raw)?;
@@ -321,16 +329,37 @@ mod tests {
             .collect::<serde_json::Result<_>>()?;
         assert_eq!(events[1]["raw_offset"], 3);
         assert_eq!(events[1]["raw_length"], 3);
-        let manifest: Value = serde_json::from_reader(archive.by_name("manifest.json")?)?;
-        assert_eq!(manifest["recording"]["status"], "incomplete");
+        Ok(())
+    }
+
+    #[test]
+    fn recording_with_known_loss_is_exported_as_incomplete() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let (mut archive, _) = export_device_a(&directory)?;
+        assert_eq!(manifest(&mut archive)?["recording"]["status"], "incomplete");
+        Ok(())
+    }
+
+    #[test]
+    fn manifest_lists_only_the_exported_devices_as_selected() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let (mut archive, _) = export_device_a(&directory)?;
         assert_eq!(
-            manifest["recording"]["session"]["selected_devices"],
+            manifest(&mut archive)?["recording"]["session"]["selected_devices"],
             json!(["a"])
         );
+        Ok(())
+    }
+
+    #[test]
+    fn checksums_match_the_archived_files() -> Result<()> {
+        let directory = tempfile::tempdir()?;
+        let (mut archive, _) = export_device_a(&directory)?;
         let mut checksums = String::new();
         archive
             .by_name("checksums.sha256")?
             .read_to_string(&mut checksums)?;
+        assert!(!checksums.is_empty());
         for line in checksums.lines() {
             let (expected, name) = line.split_once("  ").expect("checksum separator");
             let mut bytes = Vec::new();
